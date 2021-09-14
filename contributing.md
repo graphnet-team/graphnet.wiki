@@ -15,10 +15,7 @@ Generally try to following best practices for version control:
     * **Do** write good commit messages. Examples:
         * Good commit message: `"Fixes issue #123: Use std::shared_ptr to avoid memory leaks. See C++ Coding Standards for more information."`
         * Bad commit message: `"blerg"`
-* Adapted from [Tensorflow](https://github.com/tensorflow/tensorflow/blob/master/CONTRIBUTING.md):
-    * Include unit tests when you contribute new features, as they help to a) prove that your code works correctly, and b) guard against future breaking changes to lower the maintenance cost.
-    * Bug fixes also generally require unit tests, because the presence of bugs usually indicates insufficient test coverage.
-    * Tests should follow the [testing best practices guide](https://www.tensorflow.org/community/contribute/tests).
+* Others:
     * Keep backward compatibility in mind when you change code.
 
 **To be determined:** Possibly the project will include a `contrib/` directory e.g. for student code, subject to more lenient review than core code.
