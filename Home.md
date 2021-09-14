@@ -11,5 +11,5 @@ This is where we collectively build documentation for the gnn-reco project. Long
 * Developer guide
     * [Quick start](https://github.com/icecube/gnn-reco/wiki/developer_quick_start)
     * [Contributing](https://github.com/icecube/gnn-reco/wiki/contributing)
-    * [Coding conventions](https://github.com/icecube/gnn-reco/wiki/coding_conventions)
+    * [Conventions](https://github.com/icecube/gnn-reco/wiki/coding_conventions)
     * [Directory structure](https://github.com/icecube/gnn-reco/wiki/directory_structure)
