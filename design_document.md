@@ -177,3 +177,54 @@ def main():
     for batch in dataloader:
         model.fit(batch)
 ```
+
+
+### Deployment
+
+The way to deploy new  modules in IceCube reconstruction is as I3Modules that can be used in I3Tray-chains.
+
+This means that we can deploy the trained model in any format we like — simply specifying the path to the model artifacts, e.g. in CVMFS, as a keyword argument — and that the role of the I3Module will primarily to translate between the I3Frame and the data format ingested by the model (i.e. the same one produced by the Dataset class). This means that all models should ingest data in the same format (see Datasets) and that the data provided to the model as part of the reconstruction should be a single (non-batched) sample in this same format.
+
+This means that the deployment class could look like:
+```python
+class GNNModule(icetray.I3Module):
+    def __init__(self, context):
+        # Base class constructor
+        icetray.I3Module.__init__(self, context)
+       
+        # Parameters to `I3Tray.Add(..., param=...)`
+        self.AddParameter("key",        "doc_string", None)
+        self.AddParameter("model_path", "doc_string", None)
+
+        # Standard member variables
+        self.i3extractor = gnn_reco.I3Extractor()
+
+    def Configure(self):
+        self.key = self.GetParameter("key")        
+        model_path = self.GetParameter("model_path")
+        assert self.key is not None, "..."
+        assert model_path is not None, "..."
+        assert os.path.exists(model_path), "..."
+        self.model = gnn_reco.Model.load(model_path)
+
+    def Physics (self, frame: icecube.icetray.I3Frame):
+        array = self._extract_feature_array_from_frame(frame)
+        data = torch_geometric.data.Data(x=array, edge_index=None)
+        prediction = self.model.predict(array).numpy()
+        frame = self._write_predictions_to_frame(frame, prediction)
+        self.PushFrame(frame)
+
+    def _extract_feature_array_from_frame(self, frame: icecube.icetray.I3Frame) -> np.ndarray:
+        return self.i3extractor(frame)
+
+    def _write_prediction_to_frame(self, frame: icecube.icetray.I3Frame, prediction: np.ndarray) -> I3Frame:
+        frame[self.key] = icetray.dataclasses.I3Double(prediction[0])  # Or similar
+        return frame
+```
+with use (pseudocode):
+```python
+tray = I3Tray()
+tray.AddModule("I3Reader", ...)
+tray.Add(GNNModule, key="my_prediction", model_path="/cvmfs/path/to/my_model.pth")
+...
+```
