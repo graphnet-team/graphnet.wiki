@@ -24,3 +24,118 @@ Generally, the project should provide effective means for:
 - Benchmarking GNN models against each other as well as against other reconstruction/classification/etc. methodologies to assess the added value of this approach for each potential application.
 - Validating GNN models, including considerations regarding systematic uncertainties, calibration, etc.
 - Deploying GNN models in a way that allows for easy use in official reconstruction chains and analyses.
+
+
+## Functionality
+
+### Data
+
+The project should include the necessary functionality to:
+
+1. Extract raw, DOM-level data from I3Frames into a standard python format (e.g. numpy)
+2. Build graphs (i.e., adjacency matrices) from raw, DOM-level data
+3. Quickly ingest large numbers of events for training. Events should be indexable (i.e. not only available in sequential format) to allow for shuffling, batching.
+
+The primary user stories/journeys are:
+
+* **Model user:** These work from pre-configured IceTray environments and are mainly concerned with using pre-trained models as part of official reconstruction and analysis chains. These chains are configures as I3Trays, each reconstruction step an I3Module sequentially processing I3Frame objects passed to them. Therefore, these are concerned with pts. (1.) above: Extracting the relevant DOM-level data from the I3Frame object and passing this directly to an inference model.
+* **Model developer:** These work from the GitHub code, checked out on Cobalt or local computing clusters and in principle work from I3-files, but due to the sequential file layout and non-standard data structure processing these directly is a massive throughput bottleneck when training ML models. Therefore, model developers will want to convert I3-files into an intermediate data format (e.g. .npy-files or SQLite databases) before processing these for the training itself.
+
+Ad 1.) This suggests the need for a class or function with syntax (pseuodcode):
+```python
+class I3Extractor:
+    def __call__(self, frame: I3Frame) -> np.ndarray:
+        # Extracts raw, DOM-level data from I3Frame and returns as np.ndarray with standardised format, applicable to all/most GNN models
+```
+
+Ad 2.) (...)
+
+Ad 3.) This suggests the need for dedicated data converter and dataset classes for each intermediate file format, e.g. through inheritance-based polymorphism. The data converter classes would be tasked with processing I3-files, extracting and converting the I3Frame-data (see pt. 1.), and saving these to the chosen intermediate file format. The dataset classes would be tasked with quickly loading, shuffling, batching, etc. this data for use in training pipelines. For easy interface with the default machine learning library (pytorch/-geometric) the latter classes might inherit from `torch_geometric.data.{Data,Dataset}`. One possible syntax could then be (pseuodcode):
+```python
+class DataConverter(ABC):
+    def __init__(self, target_path: str):
+        self._target_path = target_path
+        self._extractor = I3Extractor()
+
+    def process(self, i3_file_paths: List[str]):
+        # ...
+        i3_file = dataio.I3File(i3_file_path, "r")
+        while i3_file.more():
+            try:
+                frame = i3_file.pop_physics()
+            except: 
+                continue
+            array = self._extractor(frame)
+            self._save(array)
+
+    @abstractmethod
+    def _save(self, array: np.ndarray):
+        pass
+
+    @abstractmethod
+    def _initialise(self):
+        pass
+   
+class NumpyDataConverter(DataConverter):
+    def _save(self, array: np.ndarray):
+        with open(self._target_path, 'ab') as f:
+            # Append to file
+    # ...
+
+class SQLiteDataConverter(DataConverter):
+    # ...
+```
+with use (pseuodcode):
+```python
+# my_conversion_script.py
+def main():
+    converter = NumpyDataConverter("path/to/my_file.npy")  # or SQLiteDataConverter("path/to/my_database.db"), or similar
+    converter.process(["path/to/some/files.i3", ...])
+```
+
+Similarly, for the dataset classes (pseuodcode):
+```python
+from torch_geometric.data import Data
+
+class Dataset(torch_geometric.data.Dataset, ABC):
+    def __init__(self, target_path: str):
+        self._target_path = target_path
+        self._initialise()
+
+    @abstractmethod
+    def _initialise(self):
+        pass
+
+    @abstractmethod
+    def __len__(self) -> int: 
+        pass  
+
+    def __getitem__(self, ix: int) -> Data: 
+        array = self._get_array(ix)
+        data = Data(x=array, edge_index=None, edge_attr=None
+        return data
+
+    @abstractmethod
+    def _get_array(self, ix: int) -> np.ndarray: 
+        pass       
+
+class NumpyDataset(Dataset):
+    def _initialise(self):
+        self._source = np.load(self._target_path, mmap_mode='r')
+
+    def _get_array(self, ix: int) -> np.ndarray:
+        return self._source[ix]
+    # ...
+
+class SQLiteDataset(Dataset):
+    # ...
+```
+with use (pseuodcode):
+```python
+# my_training_script.py
+def main():
+    dataset = NumpyDataset("path/to/my_file.npy")  # or SQLiteDataset("path/to/my_database.db"), or similar
+    dataloader = torch_geometric.loader.DataLoader(dataset, batch_size=128, shuffle=True)
+    for batch in dataloader:
+        model.fit(batch)
+```
