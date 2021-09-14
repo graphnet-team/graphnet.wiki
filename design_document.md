@@ -41,20 +41,20 @@ The primary user stories/journeys are:
 * **Model user:** These work from pre-configured IceTray environments and are mainly concerned with using pre-trained models as part of official reconstruction and analysis chains. These chains are configures as I3Trays, each reconstruction step an I3Module sequentially processing I3Frame objects passed to them. Therefore, these are concerned with pts. (1.) above: Extracting the relevant DOM-level data from the I3Frame object and passing this directly to an inference model.
 * **Model developer:** These work from the GitHub code, checked out on Cobalt or local computing clusters and in principle work from I3-files, but due to the sequential file layout and non-standard data structure processing these directly is a massive throughput bottleneck when training ML models. Therefore, model developers will want to convert I3-files into an intermediate data format (e.g. .npy-files or SQLite databases) before processing these for the training itself.
 
-Ad 1.) This suggests the need for a class or function with syntax (pseuodcode):
+Ad 1.) This suggests the need for a class or function with syntax (pseudocode):
 ```python
 class I3Extractor:
     def __call__(self, frame: I3Frame) -> np.ndarray:
         # Extracts raw, DOM-level data from I3Frame and returns as np.ndarray with standardised format, applicable to all/most GNN models
 ```
 
-Ad 2.) (...)
+Ad 2.) Using the raw, DOM-level data, graphs need to be constructed for model learning and inference. In pytorch_geometric, this is done using the `edge_index` and optionally `edge_attr` properties of `torch_geometric.data.Data` objects.
 
-Ad 3.) This suggests the need for dedicated data converter and dataset classes for each intermediate file format, e.g. through inheritance-based polymorphism. The data converter classes would be tasked with processing I3-files, extracting and converting the I3Frame-data (see pt. 1.), and saving these to the chosen intermediate file format. The dataset classes would be tasked with quickly loading, shuffling, batching, etc. this data for use in training pipelines. For easy interface with the default machine learning library (pytorch/-geometric) the latter classes might inherit from `torch_geometric.data.{Data,Dataset}`. One possible syntax could then be (pseuodcode):
+Ad 3.) This suggests the need for dedicated data converter and dataset classes for each intermediate file format, e.g. through inheritance-based polymorphism. The data converter classes would be tasked with processing I3-files, extracting and converting the I3Frame-data (see pt. 1.), and saving these to the chosen intermediate file format. The dataset classes would be tasked with quickly loading, shuffling, batching, etc. this data for use in training pipelines. For easy interface with the default machine learning library (pytorch/-geometric) the latter classes might inherit from `torch_geometric.data.{Data,Dataset}`. One possible syntax could then be (pseudocode):
 ```python
 class DataConverter(ABC):
-    def __init__(self, target_path: str):
-        self._target_path = target_path
+    def __init__(self, path: str):
+        self._path = path
         self._extractor = I3Extractor()
 
     def process(self, i3_file_paths: List[str]):
@@ -78,14 +78,14 @@ class DataConverter(ABC):
    
 class NumpyDataConverter(DataConverter):
     def _save(self, array: np.ndarray):
-        with open(self._target_path, 'ab') as f:
+        with open(self._path, 'ab') as f:
             # Append to file
     # ...
 
 class SQLiteDataConverter(DataConverter):
     # ...
 ```
-with use (pseuodcode):
+with use (pseudocode):
 ```python
 # my_conversion_script.py
 def main():
@@ -93,13 +93,13 @@ def main():
     converter.process(["path/to/some/files.i3", ...])
 ```
 
-Similarly, for the dataset classes (pseuodcode):
+Similarly, for the dataset classes (pseudocode):
 ```python
 from torch_geometric.data import Data
 
 class Dataset(torch_geometric.data.Dataset, ABC):
-    def __init__(self, target_path: str):
-        self._target_path = target_path
+    def __init__(self, path: str):
+        self._path = path
         self._initialise()
 
     @abstractmethod
@@ -121,7 +121,7 @@ class Dataset(torch_geometric.data.Dataset, ABC):
 
 class NumpyDataset(Dataset):
     def _initialise(self):
-        self._source = np.load(self._target_path, mmap_mode='r')
+        self._source = np.load(self._path, mmap_mode='r')
 
     def _get_array(self, ix: int) -> np.ndarray:
         return self._source[ix]
@@ -130,7 +130,7 @@ class NumpyDataset(Dataset):
 class SQLiteDataset(Dataset):
     # ...
 ```
-with use (pseuodcode):
+with use (pseudocode):
 ```python
 # my_training_script.py
 def main():
