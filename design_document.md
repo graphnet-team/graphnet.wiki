@@ -48,7 +48,45 @@ class I3Extractor:
         # Extracts raw, DOM-level data from I3Frame and returns as np.ndarray with standardised format, applicable to all/most GNN models
 ```
 
-Ad 2.) Using the raw, DOM-level data, graphs need to be constructed for model learning and inference. In pytorch_geometric, this is done using the `edge_index` and optionally `edge_attr` properties of `torch_geometric.data.Data` objects.
+Ad 2.) Using the raw, DOM-level data, graphs need to be constructed for model learning and inference. In pytorch_geometric, this is done using the `edge_index` and optionally `edge_attr` properties of `torch_geometric.data.Data` objects, e.g. using utilities such as `knn_graph` in `torch_geometric.nn`. Each GNN model will presuppose a certain connectivity or notion of adjacency, or multiple of these. This requires a modular approach to graph building. In the interest of portability and abstracting the question of adjacency/-ies away from the user, it might be a good idea to include graph building as part of the model forward pass (provided this does not constitute an impractical overhead). In the interesting of modularity and simplicity for the developer, it might make sense to provide a set of standard, IceCube-relevant "graph builders" that implement relevant adjacencies in a plug-and-play fashion. One possible syntax could be (pseudocode):
+```python
+from torch_geometric.data import Data
+
+class GraphBuilder(ABC):
+    @abstractmethod
+    def __call__ (self, data: Data) -> Data:
+        pass
+
+class KNNGraphBuilder(GraphBuilder):
+    def __init__ (self, nearest_neighbours: int, columns: List[int]):
+        self._nearest_neighbours = nearest_neighbours
+        self._columns = columns
+
+    def __call__ (self, data: Data) -> Data:
+        # Constructs the adjacency matrix from the raw, DOM-level data and returns this matrix
+        assert data.edge_index is None
+        x, batch = data.x, data.batch
+        edge_index = torch_geometric.nn.knn_graph(x[:, self._columns], self._nearest_neighbours, batch)
+        data.edge_index = edge_index
+        return data
+
+class EuclideanGraphBuilder(GraphBuilder):
+    # ...
+
+class MinkowskiGraphBuilder(GraphBuilder):
+    # ...
+```
+with use (pseudocode):
+```python
+class Model(torch.nn.Module):
+    # ...
+    def forward(self, data):
+        data = self._graph_builder(data)
+        edge_index = data.edge_index
+        # ...
+        x = F.leaky_relu(self.conv(x, edge_index))
+        # ...
+```
 
 Ad 3.) This suggests the need for dedicated data converter and dataset classes for each intermediate file format, e.g. through inheritance-based polymorphism. The data converter classes would be tasked with processing I3-files, extracting and converting the I3Frame-data (see pt. 1.), and saving these to the chosen intermediate file format. The dataset classes would be tasked with quickly loading, shuffling, batching, etc. this data for use in training pipelines. For easy interface with the default machine learning library (pytorch/-geometric) the latter classes might inherit from `torch_geometric.data.{Data,Dataset}`. One possible syntax could then be (pseudocode):
 ```python
