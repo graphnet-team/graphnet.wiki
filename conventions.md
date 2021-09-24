@@ -31,11 +31,8 @@ Docstrings can document nearly everything within a Python file. The various type
 
 Examples of the above can be seen and are discussed further in the tutorial for creating a service.
 
-Docstrings should be formatted according to the NumPy/SciPy convention:
+Docstrings should be formatted according to the [Google-style convention](https://google.github.io/styleguide/pyguide.html#s3.8-comments-and-docstrings).
 
-* [PEP257: General Python docstring conventions](https://www.python.org/dev/peps/pep-0257/)
-* [NumPy/SciPy documentation style guide](https://github.com/numpy/numpy/blob/master/doc/HOWTO_DOCUMENT.rst.txt)
-* [Example NumPy docstrings in code](http://sphinxcontrib-napoleon.readthedocs.io/en/latest/example_numpy.html)
 
 ### Standalone files
 
