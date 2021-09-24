@@ -2,7 +2,7 @@
 
 ## Code
 
-General Python coding conventions should be followed:
+This repository aims to support python 3 version that are actively supported (currently `>= 3.6`). Python coding conventions should be followed:
 * Adhere to [PEP 8](https://www.python.org/dev/peps/pep-0008/)
 * Use [pylint](https://www.pylint.org/) to ensure as clean and well-formatted code as possible
 * When relevant, adhere to [clean coding practices](https://gist.github.com/wojteklu/73c6914cc446146b8b533c0988cf8d29)
